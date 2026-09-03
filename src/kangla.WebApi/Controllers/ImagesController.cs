@@ -18,10 +18,10 @@ namespace kangla.WebApi.Controllers
 
         [Authorize]
         [HttpGet("{imageId}")]
-        public async Task<ActionResult> GetImage(Guid imageId)
+        public async Task<ActionResult> GetImage(Guid imageId, CancellationToken cancellationToken)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException("User ID could not be retrieved from the token.");
-            var image = await _imageService.GetImageAsync(imageId, userId);
+            var image = await _imageService.GetImageAsync(imageId, userId, cancellationToken);
             if (Request.Headers["If-None-Match"] == image.ETag) //current angular custom image src directive does not send If-None-Match header
             {
                 return StatusCode(StatusCodes.Status304NotModified);
@@ -36,10 +36,10 @@ namespace kangla.WebApi.Controllers
 
         [Authorize]
         [HttpDelete("{imageId}")]
-        public async Task<IActionResult> DeleteImage(Guid imageId)
+        public async Task<IActionResult> DeleteImage(Guid imageId, CancellationToken cancellationToken)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException("User ID could not be retrieved from the token.");
-            var deleted = await _imageService.DeleteImageAsync(imageId, userId);
+            var deleted = await _imageService.DeleteImageAsync(imageId, userId, cancellationToken);
             if (!deleted)
             {
                 return NotFound(new { message = $"Image with ID {imageId} not found." });

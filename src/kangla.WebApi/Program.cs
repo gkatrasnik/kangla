@@ -90,7 +90,7 @@ try
     }
 
     app.MapControllers();
-    app.MapHub<ClientUpdatesHub>("/hubs/client-updates");
+    app.MapClientUpdates();
 
     app.MapFallbackToFile("/index.html");
 

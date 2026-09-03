@@ -25,15 +25,15 @@ namespace kangla.Application.HumidityMeasurements
         /// <summary>
         /// Verifies device ownership and returns its stored sensor-reading history.
         /// </summary>
-        public async Task<PagedResponseDto<HumidityMeasurementResponseDto>> GetHumidityMeasurementsForDeviceAsync(int deviceId, string userId, int pageNumber, int pageSize)
+        public async Task<PagedResponseDto<HumidityMeasurementResponseDto>> GetHumidityMeasurementsForDeviceAsync(int deviceId, string userId, int pageNumber, int pageSize, CancellationToken cancellationToken)
         {
-            var deviceExists = await _wateringDeviceRepository.WateringDeviceExistsForUserAsync(deviceId, userId);
+            var deviceExists = await _wateringDeviceRepository.WateringDeviceExistsForUserAsync(deviceId, userId, cancellationToken);
             if (!deviceExists)
             {
                 throw new ArgumentException($"Device with ID {deviceId} does not exist, or does not belong to current user.");
             }
 
-            var humidityMeasurements = await _humidityMeasurementRepository.GetHumidityMeasurementsByDeviceIdAsync(deviceId, userId, pageNumber, pageSize);
+            var humidityMeasurements = await _humidityMeasurementRepository.GetHumidityMeasurementsByDeviceIdAsync(deviceId, userId, pageNumber, pageSize, cancellationToken);
 
             return _mapper.Map<PagedResponseDto<HumidityMeasurementResponseDto>>(humidityMeasurements);
         }

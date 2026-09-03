@@ -87,10 +87,10 @@ namespace kangla.Infrastructure
                 .OnDelete(DeleteBehavior.Cascade);
         }
 
-        public Task<int> SaveChangesAsync()
+        public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             UpdateTimestamps();
-            return base.SaveChangesAsync();
+            return base.SaveChangesAsync(cancellationToken);
         }
 
         private void UpdateTimestamps()

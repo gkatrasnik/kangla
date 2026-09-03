@@ -4,6 +4,8 @@ using System.Security.Claims;
 using kangla.Application.Plants;
 using kangla.Application.Plants.DTO;
 using kangla.Application.Shared;
+using kangla.WebApi.Timeouts;
+using Microsoft.AspNetCore.Http.Timeouts;
 
 namespace kangla.WebApi.Controllers
 {
@@ -20,7 +22,7 @@ namespace kangla.WebApi.Controllers
 
         [Authorize]
         [HttpGet]
-        public async Task<ActionResult<PagedResponseDto<PlantResponseDto>>> GetPlants(int pageNumber = 1, int pageSize = 10)
+        public async Task<ActionResult<PagedResponseDto<PlantResponseDto>>> GetPlants(CancellationToken cancellationToken, int pageNumber = 1, int pageSize = 10)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException("User ID could not be retrieved from the token.");
 
@@ -28,48 +30,48 @@ namespace kangla.WebApi.Controllers
             {
                 throw new ArgumentException("Page number and page size must be greater than 0.");
             }
-            var plants = await _plantsService.GetPlantsAsync(userId, pageNumber, pageSize);
+            var plants = await _plantsService.GetPlantsAsync(userId, pageNumber, pageSize, cancellationToken);
             return Ok(plants);
         }
 
         [Authorize]
         [HttpGet("{plantId}")]
-        public async Task<ActionResult<PlantResponseDto>> GetPlant(int plantId)
+        public async Task<ActionResult<PlantResponseDto>> GetPlant(int plantId, CancellationToken cancellationToken)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException("User ID could not be retrieved from the token.");
 
-            var plant = await _plantsService.GetPlantAsync(plantId, userId);
+            var plant = await _plantsService.GetPlantAsync(plantId, userId, cancellationToken);
             return Ok(plant);
         }
 
         [Authorize]
         [HttpPost]
-        public async Task<ActionResult<PlantResponseDto>> PostPlant(PlantCreateRequestDto plantDto)
+        public async Task<ActionResult<PlantResponseDto>> PostPlant(PlantCreateRequestDto plantDto, CancellationToken cancellationToken)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException("User ID could not be retrieved from the token.");
 
-            var createdPlant = await _plantsService.CreatePlantAsync(plantDto, userId);
+            var createdPlant = await _plantsService.CreatePlantAsync(plantDto, userId, cancellationToken);
             return CreatedAtAction(nameof(GetPlant), new { plantId = createdPlant.Id }, createdPlant);
         }
 
         [Authorize]
         [HttpPut("{plantId}")]
         [RequestSizeLimit(5 * 1024 * 1024)]
-        public async Task<IActionResult> PutPlant(int plantId, PlantUpdateRequestDto plantDto)
+        public async Task<IActionResult> PutPlant(int plantId, PlantUpdateRequestDto plantDto, CancellationToken cancellationToken)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException("User ID could not be retrieved from the token.");
 
-            var updatedPlant = await _plantsService.UpdatePlantAsync(plantId, userId, plantDto);
+            var updatedPlant = await _plantsService.UpdatePlantAsync(plantId, userId, plantDto, cancellationToken);
             return Ok(updatedPlant);
         }
 
         [Authorize]
         [HttpDelete("{plantId}")]
-        public async Task<IActionResult> DeletePlant(int plantId)
+        public async Task<IActionResult> DeletePlant(int plantId, CancellationToken cancellationToken)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException("User ID could not be retrieved from the token.");
 
-            var deleted = await _plantsService.DeletePlantAsync(plantId, userId);
+            var deleted = await _plantsService.DeletePlantAsync(plantId, userId, cancellationToken);
             if (!deleted)
             {
                 return NotFound(new { message = $"Plant with ID {plantId} not found." });
@@ -81,10 +83,11 @@ namespace kangla.WebApi.Controllers
         [Authorize]
         [HttpPost("recognize")]
         [RequestSizeLimit(5 * 1024 * 1024)]
-        public async Task<ActionResult<PlantRecognizeResponseDto>> RecognizePlant(PlantRecognizeRequestDto plantRecognizeDto)
+        [RequestTimeout(RequestTimeoutPolicies.OpenAi)]
+        public async Task<ActionResult<PlantRecognizeResponseDto>> RecognizePlant(PlantRecognizeRequestDto plantRecognizeDto, CancellationToken cancellationToken)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException("User ID could not be retrieved from the token.");
-            var recognizedPlant = await _plantsService.RecognizePlantAsync(plantRecognizeDto, userId);
+            var recognizedPlant = await _plantsService.RecognizePlantAsync(plantRecognizeDto, userId, cancellationToken);
             return Ok(recognizedPlant);
         }
     }

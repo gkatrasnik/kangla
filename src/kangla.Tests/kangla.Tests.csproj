@@ -20,6 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\kangla.DeviceSimulator\kangla.DeviceSimulator.csproj" />
     <ProjectReference Include="..\kangla.Infrastructure\kangla.Infrastructure.csproj" />
+    <ProjectReference Include="..\kangla.WebApi\kangla.WebApi.csproj" />
   </ItemGroup>
 
 </Project>

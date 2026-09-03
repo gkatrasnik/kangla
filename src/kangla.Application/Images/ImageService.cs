@@ -16,9 +16,9 @@ namespace kangla.Application.Images
             _mapper = mapper;
         }
 
-        public async Task<MediaImage> GetImageAsync(Guid imageId, string userId)
+        public async Task<MediaImage> GetImageAsync(Guid imageId, string userId, CancellationToken cancellationToken)
         {
-            var image = await _imageRepository.GetImageAsync(imageId, userId);
+            var image = await _imageRepository.GetImageAsync(imageId, userId, cancellationToken);
             if (image is null)
             {
                 throw new KeyNotFoundException($"Image with ID {imageId} can not be found.");
@@ -27,21 +27,21 @@ namespace kangla.Application.Images
             return image;
         }
 
-        public async Task<MediaImage> CreateImageAsync(MediaImage image, string userId)
+        public async Task<MediaImage> CreateImageAsync(MediaImage image, string userId, CancellationToken cancellationToken)
         {
             image.UserId = userId;
-            var newImage = await _imageRepository.AddImageAsync(image);
+            var newImage = await _imageRepository.AddImageAsync(image, cancellationToken);
             return newImage;
         }
 
-        public async Task<bool> DeleteImageAsync(Guid imageId, string userId)
+        public async Task<bool> DeleteImageAsync(Guid imageId, string userId, CancellationToken cancellationToken)
         {
-            return await _imageRepository.DeleteImageAsync(imageId, userId);
+            return await _imageRepository.DeleteImageAsync(imageId, userId, cancellationToken);
         }
 
-        public async Task<string?> GetImageETagAsync(Guid imageId, string userId)
+        public async Task<string?> GetImageETagAsync(Guid imageId, string userId, CancellationToken cancellationToken)
         {
-            return await _imageRepository.GetImageETagAsync(imageId, userId);
+            return await _imageRepository.GetImageETagAsync(imageId, userId, cancellationToken);
         }
 
         public string GenerateETag(byte[] imageData)

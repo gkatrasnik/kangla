@@ -47,7 +47,7 @@ public class WateringDeviceServiceTests
             null!,
             new FixedTimeProvider(nowUtc));
 
-        var response = await service.GetWateringDevicesAsync("user-1", 1, 10);
+        var response = await service.GetWateringDevicesAsync("user-1", 1, 10, CancellationToken.None);
 
         Assert.Equal(2, response.TotalRecords);
         Assert.Equal(

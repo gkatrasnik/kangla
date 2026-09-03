@@ -42,16 +42,18 @@ namespace kangla.Application.WateringDevices
             _timeProvider = timeProvider;
         }
 
-        public async Task<PagedResponseDto<WateringDeviceResponseDto>> GetWateringDevicesAsync(string userId, int pageNumber, int pageSize)
+        public async Task<PagedResponseDto<WateringDeviceResponseDto>> GetWateringDevicesAsync(string userId, int pageNumber, int pageSize, CancellationToken cancellationToken)
         {
-            var wateringDevices = await _wateringDeviceRepository.GetWateringDevicesAsync(userId, pageNumber, pageSize);
+            var wateringDevices = await _wateringDeviceRepository.GetWateringDevicesAsync(userId, pageNumber, pageSize, cancellationToken);
             var response = _mapper.Map<PagedResponseDto<WateringDeviceResponseDto>>(wateringDevices);
             var activeCommands = await _wateringCommandRepository.GetActiveForDevicesAsync(
                 wateringDevices.Data.Select(device => device.Id).ToArray(),
-                _timeProvider.GetUtcNow().UtcDateTime);
+                _timeProvider.GetUtcNow().UtcDateTime,
+                cancellationToken);
             var statusesByDeviceId = activeCommands.ToDictionary(command => command.WateringDeviceId, command => command.Status);
             var latestMeasurements = await _humidityMeasurementRepository.GetLatestHumidityMeasurementsByDeviceIdsAsync(
-                wateringDevices.Data.Select(device => device.Id).ToArray());
+                wateringDevices.Data.Select(device => device.Id).ToArray(),
+                cancellationToken);
             foreach (var device in response.Data)
             {
                 device.ActiveWateringCommandStatus = statusesByDeviceId.TryGetValue(device.Id, out var status)
@@ -65,65 +67,65 @@ namespace kangla.Application.WateringDevices
             return response;
         }
 
-        public async Task<WateringDeviceResponseDto> GetWateringDeviceAsync(int deviceId, string userId)
+        public async Task<WateringDeviceResponseDto> GetWateringDeviceAsync(int deviceId, string userId, CancellationToken cancellationToken)
         {
-            var wateringDevice = await _wateringDeviceRepository.GetWateringDeviceByIdAsync(deviceId, userId) ?? throw new KeyNotFoundException($"Watering device with ID {deviceId} not found for current user.");
-            return await ToResponseAsync(wateringDevice);
+            var wateringDevice = await _wateringDeviceRepository.GetWateringDeviceByIdAsync(deviceId, userId, cancellationToken) ?? throw new KeyNotFoundException($"Watering device with ID {deviceId} not found for current user.");
+            return await ToResponseAsync(wateringDevice, cancellationToken);
         }
 
-        public async Task<WateringDeviceResponseDto?> GetWateringDeviceByPlantIdAsync(int plantId, string userId)
+        public async Task<WateringDeviceResponseDto?> GetWateringDeviceByPlantIdAsync(int plantId, string userId, CancellationToken cancellationToken)
         {
-            var wateringDevice = await _wateringDeviceRepository.GetWateringDeviceByPlantIdAsync(plantId, userId);
-            return wateringDevice is null ? null : await ToResponseAsync(wateringDevice);
+            var wateringDevice = await _wateringDeviceRepository.GetWateringDeviceByPlantIdAsync(plantId, userId, cancellationToken);
+            return wateringDevice is null ? null : await ToResponseAsync(wateringDevice, cancellationToken);
         }
 
-        public async Task<WateringDeviceResponseDto> ClaimWateringDeviceAsync(WateringDeviceCreateRequestDto wateringDeviceDto, string userId)
+        public async Task<WateringDeviceResponseDto> ClaimWateringDeviceAsync(WateringDeviceCreateRequestDto wateringDeviceDto, string userId, CancellationToken cancellationToken)
         {
             if (wateringDeviceDto.PlantId.HasValue)
             {
-                var plant = await _plantsRepository.GetPlantByIdAsync(wateringDeviceDto.PlantId.Value, userId);
+                var plant = await _plantsRepository.GetPlantByIdAsync(wateringDeviceDto.PlantId.Value, userId, cancellationToken);
                 if (plant == null)
                 {
                     throw new ArgumentException($"No plant found with id {wateringDeviceDto.PlantId} for current user.");
                 }
 
-                var existingDeviceForPlant = await _wateringDeviceRepository.GetWateringDeviceByPlantIdAsync(wateringDeviceDto.PlantId.Value, userId);
+                var existingDeviceForPlant = await _wateringDeviceRepository.GetWateringDeviceByPlantIdAsync(wateringDeviceDto.PlantId.Value, userId, cancellationToken);
                 if (existingDeviceForPlant != null)
                 {
                     throw new InvalidOperationException($"The plant with id {wateringDeviceDto.PlantId} already has a watering device.");
                 }
             }
 
-            var entity = await _wateringDeviceRepository.GetUnclaimedWateringDeviceByAccessKeyHashAsync(HashDeviceAccessKey(wateringDeviceDto.DeviceAccessKey))
+            var entity = await _wateringDeviceRepository.GetUnclaimedWateringDeviceByAccessKeyHashAsync(HashDeviceAccessKey(wateringDeviceDto.DeviceAccessKey), cancellationToken)
                 ?? throw new ArgumentException("The device access key is invalid or the device has already been claimed.");
 
             _mapper.Map(wateringDeviceDto, entity);
             entity.UserId = userId;
-            await _wateringDeviceRepository.ClaimWateringDeviceAsync(entity, userId);
+            await _wateringDeviceRepository.ClaimWateringDeviceAsync(entity, userId, cancellationToken);
 
             return _mapper.Map<WateringDeviceResponseDto>(entity);
         }
 
-        public async Task<WateringDeviceResponseDto> UpdateWateringDeviceAsync(int deviceId, string userId, WateringDeviceUpdateRequestDto wateringDeviceDto)
+        public async Task<WateringDeviceResponseDto> UpdateWateringDeviceAsync(int deviceId, string userId, WateringDeviceUpdateRequestDto wateringDeviceDto, CancellationToken cancellationToken)
         {
-            var existingEntity = await _wateringDeviceRepository.GetWateringDeviceByIdAsync(deviceId, userId)
+            var existingEntity = await _wateringDeviceRepository.GetWateringDeviceByIdAsync(deviceId, userId, cancellationToken)
                 ?? throw new KeyNotFoundException($"Watering device with id {deviceId} not found for current user.");
 
             if (wateringDeviceDto.PlantId.HasValue && existingEntity.PlantId != wateringDeviceDto.PlantId)
             {
-                var plantExists = await _plantsRepository.PlantExistsForUserAsync(wateringDeviceDto.PlantId.Value, userId);
+                var plantExists = await _plantsRepository.PlantExistsForUserAsync(wateringDeviceDto.PlantId.Value, userId, cancellationToken);
                 if (!plantExists)
                 {
                     throw new KeyNotFoundException($"The plant with ID {wateringDeviceDto.PlantId} was not found.");
                 }
 
-                var existingDeviceForPlant = await _wateringDeviceRepository.GetWateringDeviceByPlantIdAsync(wateringDeviceDto.PlantId.Value, userId);
+                var existingDeviceForPlant = await _wateringDeviceRepository.GetWateringDeviceByPlantIdAsync(wateringDeviceDto.PlantId.Value, userId, cancellationToken);
                 if (existingDeviceForPlant != null)
                 {
                     throw new InvalidOperationException($"The plant with ID {wateringDeviceDto.PlantId} already has a different watering device.");
                 }
 
-                await CancelPendingCommandOrBlockInProgressCommandAsync(existingEntity);
+                await CancelPendingCommandOrBlockInProgressCommandAsync(existingEntity, cancellationToken);
             }
 
             existingEntity.WateringIntervalSetting = wateringDeviceDto.WateringIntervalSetting;
@@ -133,41 +135,42 @@ namespace kangla.Application.WateringDevices
                 existingEntity.PlantId = wateringDeviceDto.PlantId.Value;
             }
 
-            await _wateringDeviceRepository.UpdateWateringDeviceAsync(existingEntity, userId);
+            await _wateringDeviceRepository.UpdateWateringDeviceAsync(existingEntity, userId, cancellationToken);
 
-            return await ToResponseAsync(existingEntity);
+            return await ToResponseAsync(existingEntity, cancellationToken);
         }
 
 
-        public async Task<bool> DetachWateringDeviceAsync(int deviceId, string userId)
+        public async Task<bool> DetachWateringDeviceAsync(int deviceId, string userId, CancellationToken cancellationToken)
         {
-            var entity = await _wateringDeviceRepository.GetWateringDeviceByIdAsync(deviceId, userId);
+            var entity = await _wateringDeviceRepository.GetWateringDeviceByIdAsync(deviceId, userId, cancellationToken);
             if (entity is null)
             {
                 return false;
             }
 
-            await CancelPendingCommandOrBlockInProgressCommandAsync(entity);
-            return await _wateringDeviceRepository.DetachWateringDeviceAsync(deviceId, userId);
+            await CancelPendingCommandOrBlockInProgressCommandAsync(entity, cancellationToken);
+            return await _wateringDeviceRepository.DetachWateringDeviceAsync(deviceId, userId, cancellationToken);
         }
 
-        public async Task<bool> DeleteWateringDeviceAsync(int deviceId, string userId)
+        public async Task<bool> DeleteWateringDeviceAsync(int deviceId, string userId, CancellationToken cancellationToken)
         {
-            var entity = await _wateringDeviceRepository.GetWateringDeviceByIdAsync(deviceId, userId);
+            var entity = await _wateringDeviceRepository.GetWateringDeviceByIdAsync(deviceId, userId, cancellationToken);
             if (entity is null)
             {
                 return false;
             }
 
-            await CancelPendingCommandOrBlockInProgressCommandAsync(entity);
-            return await _wateringDeviceRepository.DeleteWateringDeviceAsync(deviceId, userId);
+            await CancelPendingCommandOrBlockInProgressCommandAsync(entity, cancellationToken);
+            return await _wateringDeviceRepository.DeleteWateringDeviceAsync(deviceId, userId, cancellationToken);
         }
 
-        private async Task CancelPendingCommandOrBlockInProgressCommandAsync(WateringDevice device)
+        private async Task CancelPendingCommandOrBlockInProgressCommandAsync(WateringDevice device, CancellationToken cancellationToken)
         {
             var activeCommand = await _wateringCommandRepository.GetActiveForDeviceAsync(
                 device.Id,
-                _timeProvider.GetUtcNow().UtcDateTime);
+                _timeProvider.GetUtcNow().UtcDateTime,
+                cancellationToken);
             if (activeCommand is null)
             {
                 return;
@@ -181,10 +184,11 @@ namespace kangla.Application.WateringDevices
             var cancelled = await _wateringCommandRepository.TrySetStatusAsync(
                 activeCommand.Id,
                 WateringCommandStatus.Pending,
-                WateringCommandStatus.Cancelled);
+                WateringCommandStatus.Cancelled,
+                cancellationToken);
             if (!cancelled)
             {
-                var currentCommand = await _wateringCommandRepository.GetByIdForDeviceAsync(activeCommand.Id, device.Id);
+                var currentCommand = await _wateringCommandRepository.GetByIdForDeviceAsync(activeCommand.Id, device.Id, cancellationToken);
                 if (currentCommand?.Status == WateringCommandStatus.Acknowledged)
                 {
                     throw new InvalidOperationException("The device cannot be detached, moved, or removed while it is watering. Wait for the command to complete or fail.");
@@ -201,18 +205,19 @@ namespace kangla.Application.WateringDevices
                     DeviceId = device.Id,
                     Resources = new[] { ClientStateResource.WateringCommands },
                     OccurredAtUtc = _timeProvider.GetUtcNow().UtcDateTime
-                });
+                }, cancellationToken);
             }
         }
 
-        private async Task<WateringDeviceResponseDto> ToResponseAsync(WateringDevice device)
+        private async Task<WateringDeviceResponseDto> ToResponseAsync(WateringDevice device, CancellationToken cancellationToken)
         {
             var response = _mapper.Map<WateringDeviceResponseDto>(device);
             var activeCommand = await _wateringCommandRepository.GetActiveForDeviceAsync(
                 device.Id,
-                _timeProvider.GetUtcNow().UtcDateTime);
+                _timeProvider.GetUtcNow().UtcDateTime,
+                cancellationToken);
             response.ActiveWateringCommandStatus = activeCommand?.Status;
-            var latestMeasurements = await _humidityMeasurementRepository.GetLatestHumidityMeasurementsByDeviceIdsAsync(new[] { device.Id });
+            var latestMeasurements = await _humidityMeasurementRepository.GetLatestHumidityMeasurementsByDeviceIdsAsync(new[] { device.Id }, cancellationToken);
             response.LatestSoilMoistureMeasurement = latestMeasurements.TryGetValue(device.Id, out var measurement)
                 ? ToLatestMeasurementResponse(measurement)
                 : null;

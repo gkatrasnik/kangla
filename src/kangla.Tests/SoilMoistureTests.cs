@@ -106,7 +106,7 @@ public class SoilMoistureTests
         context.ChangeTracker.Clear();
 
         var repository = new HumidityMeasurementRepository(context);
-        var latest = await repository.GetLatestHumidityMeasurementsByDeviceIdsAsync(new[] { firstDevice.Id, legacyDevice.Id });
+        var latest = await repository.GetLatestHumidityMeasurementsByDeviceIdsAsync(new[] { firstDevice.Id, legacyDevice.Id }, CancellationToken.None);
 
         Assert.Single(latest);
         Assert.Equal(60, latest[firstDevice.Id].SoilMoisturePercentage);

@@ -18,7 +18,7 @@ namespace kangla.WebApi.Controllers
 
         [Authorize]
         [HttpGet("device/{deviceId}")]
-        public async Task<ActionResult<IEnumerable<HumidityMeasurementResponseDto>>> GetHumidityMeasurementsForDevice(int deviceId, int pageNumber = 1, int pageSize = 10)
+        public async Task<ActionResult<IEnumerable<HumidityMeasurementResponseDto>>> GetHumidityMeasurementsForDevice(int deviceId, CancellationToken cancellationToken, int pageNumber = 1, int pageSize = 10)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException("User ID could not be retrieved from the token.");
 
@@ -26,7 +26,7 @@ namespace kangla.WebApi.Controllers
             {
                 throw new ArgumentException("Page number and page size must be greater than 0.");
             }
-            var humidityMeasurements = await _humidityMeasurementService.GetHumidityMeasurementsForDeviceAsync(deviceId, userId, pageNumber, pageSize);
+            var humidityMeasurements = await _humidityMeasurementService.GetHumidityMeasurementsForDeviceAsync(deviceId, userId, pageNumber, pageSize, cancellationToken);
             return Ok(humidityMeasurements);
         }
 

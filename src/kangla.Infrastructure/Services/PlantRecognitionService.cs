@@ -61,7 +61,7 @@ namespace kangla.Infrastructure.Services
             _client = new ChatClient(model, apiKey);
         }
 
-        public async Task<PlantRecognitionResponse> RecognizePlantAsync(byte[] imageData)
+        public async Task<PlantRecognitionResponse> RecognizePlantAsync(byte[] imageData, CancellationToken cancellationToken)
         {
             BinaryData imageBytes = BinaryData.FromBytes(imageData);
 
@@ -84,7 +84,7 @@ namespace kangla.Infrastructure.Services
                     jsonSchemaIsStrict: true)
             };
 
-            ChatCompletion chatCompletion = await _client.CompleteChatAsync(messages, options);
+            ChatCompletion chatCompletion = await _client.CompleteChatAsync(messages, options, cancellationToken);
 
             if (chatCompletion.FinishReason == ChatFinishReason.Length)
             {

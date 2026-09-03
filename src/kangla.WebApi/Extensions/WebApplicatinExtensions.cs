@@ -1,10 +1,17 @@
 ﻿using Kangla.WebApi.Middlewares;
+using kangla.WebApi.ClientUpdates;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Serilog;
 
 namespace kangla.WebApi.Extensions
 {
     public static class WebApplicatinExtensions
     {
+        public static void MapClientUpdates(this IEndpointRouteBuilder endpoints)
+        {
+            endpoints.MapHub<ClientUpdatesHub>("/hubs/client-updates").DisableRequestTimeout();
+        }
+
         public static void UseCustomMiddlewares(this IApplicationBuilder app, IHostEnvironment env)
         {
             app.UseExceptionHandler();
@@ -28,6 +35,7 @@ namespace kangla.WebApi.Extensions
                 app.UseSwaggerUI();
             }
             app.UseRouting();
+            app.UseRequestTimeouts();
             app.UseCors("AllowAllOrigins");
             app.UseHttpsRedirection();
             app.UseRateLimiter();

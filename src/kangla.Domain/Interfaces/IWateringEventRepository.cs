@@ -5,9 +5,9 @@ namespace kangla.Domain.Interfaces
 {
     public interface IWateringEventRepository
     {
-        Task<PagedResponse<WateringEvent>> GetWateringEventsByPlantIdAsync(int plantId, string userId, int pageNumber, int pageSize);
-        Task AddWateringEventAsync(WateringEvent wateringEvent);
-        Task<int?> DeleteWateringEventAsync(int wateringEventId, string userId);
-        Task<DateTime?> GetLastWateringEventDateAsync(int plantId);
+        Task<PagedResponse<WateringEvent>> GetWateringEventsByPlantIdAsync(int plantId, string userId, int pageNumber, int pageSize, CancellationToken cancellationToken);
+        Task AddWateringEventAsync(WateringEvent wateringEvent, CancellationToken cancellationToken);
+        Task<int?> DeleteWateringEventAsync(int wateringEventId, string userId, CancellationToken cancellationToken);
+        Task<DateTime?> GetLastWateringEventDateAsync(int plantId, CancellationToken cancellationToken);
     }
 }

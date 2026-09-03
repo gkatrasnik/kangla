@@ -14,15 +14,16 @@ namespace kangla.Infrastructure.Repositories
             _context = context;
         }
 
-        public async Task<WateringCommand?> GetActiveForDeviceAsync(int deviceId, DateTime nowUtc)
+        public async Task<WateringCommand?> GetActiveForDeviceAsync(int deviceId, DateTime nowUtc, CancellationToken cancellationToken)
         {
-            var activeCommands = await GetActiveForDevicesAsync(new[] { deviceId }, nowUtc);
+            var activeCommands = await GetActiveForDevicesAsync(new[] { deviceId }, nowUtc, cancellationToken);
             return activeCommands.FirstOrDefault();
         }
 
         public async Task<IReadOnlyCollection<WateringCommand>> GetActiveForDevicesAsync(
             IReadOnlyCollection<int> deviceIds,
-            DateTime nowUtc)
+            DateTime nowUtc,
+            CancellationToken cancellationToken)
         {
             if (deviceIds.Count == 0)
             {
@@ -34,7 +35,7 @@ namespace kangla.Infrastructure.Repositories
                 .AsNoTracking()
                 .Where(c => distinctDeviceIds.Contains(c.WateringDeviceId)
                     && (c.Status == WateringCommandStatus.Pending || c.Status == WateringCommandStatus.Acknowledged))
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
             var expiredCommandIds = candidates
                 .Where(c => c.Status == WateringCommandStatus.Pending && c.ExpiresAtUtc <= nowUtc)
@@ -44,7 +45,7 @@ namespace kangla.Infrastructure.Repositories
             {
                 await _context.WateringCommands
                     .Where(c => expiredCommandIds.Contains(c.Id) && c.Status == WateringCommandStatus.Pending)
-                    .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.Status, WateringCommandStatus.Expired));
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.Status, WateringCommandStatus.Expired), cancellationToken);
             }
 
             var timedOutCommandIds = candidates
@@ -55,7 +56,7 @@ namespace kangla.Infrastructure.Repositories
             {
                 await _context.WateringCommands
                     .Where(c => timedOutCommandIds.Contains(c.Id) && c.Status == WateringCommandStatus.Acknowledged)
-                    .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.Status, WateringCommandStatus.TimedOut));
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.Status, WateringCommandStatus.TimedOut), cancellationToken);
             }
 
             return await _context.WateringCommands
@@ -64,52 +65,52 @@ namespace kangla.Infrastructure.Repositories
                     && (c.Status == WateringCommandStatus.Pending || c.Status == WateringCommandStatus.Acknowledged))
                 .OrderBy(c => c.WateringDeviceId)
                 .ThenBy(c => c.RequestedAtUtc)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
         }
 
-        public async Task<WateringCommand?> GetByIdForDeviceAsync(int commandId, int deviceId)
+        public async Task<WateringCommand?> GetByIdForDeviceAsync(int commandId, int deviceId, CancellationToken cancellationToken)
         {
             return await _context.WateringCommands
                 .AsNoTracking()
                 .Include(c => c.WateringDevice)
-                .FirstOrDefaultAsync(c => c.Id == commandId && c.WateringDeviceId == deviceId);
+                .FirstOrDefaultAsync(c => c.Id == commandId && c.WateringDeviceId == deviceId, cancellationToken);
         }
 
-        public async Task<WateringCommand?> GetByIdForUserAsync(int commandId, int deviceId, string userId)
+        public async Task<WateringCommand?> GetByIdForUserAsync(int commandId, int deviceId, string userId, CancellationToken cancellationToken)
         {
             return await _context.WateringCommands
                 .AsNoTracking()
                 .Include(c => c.WateringDevice)
-                .FirstOrDefaultAsync(c => c.Id == commandId && c.WateringDeviceId == deviceId && c.WateringDevice.UserId == userId);
+                .FirstOrDefaultAsync(c => c.Id == commandId && c.WateringDeviceId == deviceId && c.WateringDevice.UserId == userId, cancellationToken);
         }
 
-        public async Task<PagedResponse<WateringCommand>> GetForDeviceForUserAsync(int deviceId, string userId, int pageNumber, int pageSize)
+        public async Task<PagedResponse<WateringCommand>> GetForDeviceForUserAsync(int deviceId, string userId, int pageNumber, int pageSize, CancellationToken cancellationToken)
         {
             var commands = _context.WateringCommands.AsNoTracking()
                 .Where(c => c.WateringDeviceId == deviceId && c.WateringDevice.UserId == userId);
 
-            var totalRecords = await commands.CountAsync();
+            var totalRecords = await commands.CountAsync(cancellationToken);
             var page = await commands
                 .OrderByDescending(c => c.RequestedAtUtc)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
             return new PagedResponse<WateringCommand>(page, pageNumber, pageSize, totalRecords);
         }
 
-        public async Task<(WateringCommand Command, bool Created)> CreateOrGetActiveAsync(WateringCommand command, DateTime nowUtc)
+        public async Task<(WateringCommand Command, bool Created)> CreateOrGetActiveAsync(WateringCommand command, DateTime nowUtc, CancellationToken cancellationToken)
         {
             _context.WateringCommands.Add(command);
             try
             {
-                await _context.SaveChangesAsync();
+                await _context.SaveChangesAsync(cancellationToken);
                 return (command, true);
             }
             catch (DbUpdateException)
             {
                 _context.Entry(command).State = EntityState.Detached;
-                var activeCommand = await GetActiveForDeviceAsync(command.WateringDeviceId, nowUtc);
+                var activeCommand = await GetActiveForDeviceAsync(command.WateringDeviceId, nowUtc, cancellationToken);
                 if (activeCommand is null)
                 {
                     throw;
@@ -119,36 +120,36 @@ namespace kangla.Infrastructure.Repositories
             }
         }
 
-        public async Task UpdateAsync(WateringCommand command)
+        public async Task UpdateAsync(WateringCommand command, CancellationToken cancellationToken)
         {
-            var existingCommand = await _context.WateringCommands.FirstOrDefaultAsync(c => c.Id == command.Id)
+            var existingCommand = await _context.WateringCommands.FirstOrDefaultAsync(c => c.Id == command.Id, cancellationToken)
                 ?? throw new KeyNotFoundException($"Watering command with ID {command.Id} was not found.");
 
             _context.Entry(existingCommand).CurrentValues.SetValues(command);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
         }
 
-        public async Task<bool> TrySetStatusAsync(int commandId, WateringCommandStatus expectedStatus, WateringCommandStatus newStatus)
+        public async Task<bool> TrySetStatusAsync(int commandId, WateringCommandStatus expectedStatus, WateringCommandStatus newStatus, CancellationToken cancellationToken)
         {
             var affectedRows = await _context.WateringCommands
                 .Where(c => c.Id == commandId && c.Status == expectedStatus)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.Status, newStatus));
+                .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.Status, newStatus), cancellationToken);
 
             return affectedRows == 1;
         }
 
-        public async Task<bool> TryAcknowledgeAsync(int commandId, DateTime acknowledgedAtUtc)
+        public async Task<bool> TryAcknowledgeAsync(int commandId, DateTime acknowledgedAtUtc, CancellationToken cancellationToken)
         {
             var affectedRows = await _context.WateringCommands
                 .Where(c => c.Id == commandId && c.Status == WateringCommandStatus.Pending)
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(c => c.Status, WateringCommandStatus.Acknowledged)
-                    .SetProperty(c => c.AcknowledgedAtUtc, acknowledgedAtUtc));
+                    .SetProperty(c => c.AcknowledgedAtUtc, acknowledgedAtUtc), cancellationToken);
 
             return affectedRows == 1;
         }
 
-        public async Task<bool> TryFailAsync(WateringCommand command)
+        public async Task<bool> TryFailAsync(WateringCommand command, CancellationToken cancellationToken)
         {
             var affectedRows = await _context.WateringCommands
                 .Where(c => c.Id == command.Id
@@ -157,16 +158,16 @@ namespace kangla.Infrastructure.Repositories
                     .SetProperty(c => c.Status, WateringCommandStatus.Failed)
                     .SetProperty(c => c.StartedAtUtc, command.StartedAtUtc)
                     .SetProperty(c => c.FinishedAtUtc, command.FinishedAtUtc)
-                    .SetProperty(c => c.FailureReason, command.FailureReason));
+                    .SetProperty(c => c.FailureReason, command.FailureReason), cancellationToken);
 
             return affectedRows == 1;
         }
 
-        public async Task<bool> TryCompleteAsync(WateringCommand command, WateringEvent wateringEvent)
+        public async Task<bool> TryCompleteAsync(WateringCommand command, WateringEvent wateringEvent, CancellationToken cancellationToken)
         {
-            await using var transaction = await _context.Database.BeginTransactionAsync();
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
             _context.WateringEvents.Add(wateringEvent);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
 
             var affectedRows = await _context.WateringCommands
                 .Where(c => c.Id == command.Id
@@ -176,16 +177,16 @@ namespace kangla.Infrastructure.Repositories
                     .SetProperty(c => c.StartedAtUtc, command.StartedAtUtc)
                     .SetProperty(c => c.FinishedAtUtc, command.FinishedAtUtc)
                     .SetProperty(c => c.FailureReason, (string?)null)
-                    .SetProperty(c => c.WateringEventId, wateringEvent.Id));
+                    .SetProperty(c => c.WateringEventId, wateringEvent.Id), cancellationToken);
 
             if (affectedRows != 1)
             {
-                await transaction.RollbackAsync();
+                await transaction.RollbackAsync(cancellationToken);
                 _context.Entry(wateringEvent).State = EntityState.Detached;
                 return false;
             }
 
-            await transaction.CommitAsync();
+            await transaction.CommitAsync(cancellationToken);
             command.WateringEventId = wateringEvent.Id;
             return true;
         }

@@ -14,36 +14,36 @@ namespace kangla.Infrastructure.Repositories
             _context = context;
         }
 
-        public async Task<PagedResponse<Plant>> GetPlantsAsync(string userId, int pageNumber, int pageSize)
+        public async Task<PagedResponse<Plant>> GetPlantsAsync(string userId, int pageNumber, int pageSize, CancellationToken cancellationToken)
         {
             var totalRecords = await _context.Plants.AsNoTracking()
                 .Where(w => w.UserId == userId)
-                .CountAsync();
+                .CountAsync(cancellationToken);
 
             var plants = await _context.Plants.AsNoTracking()
                 .Where(w => w.UserId == userId)
                 .OrderByDescending(x => x.CreatedAt)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
             return new PagedResponse<Plant>(plants, pageNumber, pageSize, totalRecords);
         }
 
-        public async Task<Plant?> GetPlantByIdAsync(int plantId, string userId)
+        public async Task<Plant?> GetPlantByIdAsync(int plantId, string userId, CancellationToken cancellationToken)
         {
             return await _context.Plants.AsNoTracking()
                 .Where(d => d.Id == plantId && d.UserId == userId)
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(cancellationToken);
         }
 
-        public async Task AddPlantAsync(Plant plant)
+        public async Task AddPlantAsync(Plant plant, CancellationToken cancellationToken)
         {
             _context.Plants.Add(plant);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
         }
 
-        public async Task UpdatePlantAsync(Plant plant, string userId)
+        public async Task UpdatePlantAsync(Plant plant, string userId, CancellationToken cancellationToken)
         {
             if (plant == null)
             {
@@ -51,7 +51,7 @@ namespace kangla.Infrastructure.Repositories
             }
 
             var existingPlant = await _context.Plants
-                .FirstOrDefaultAsync(d => d.Id == plant.Id && d.UserId == userId);
+                .FirstOrDefaultAsync(d => d.Id == plant.Id && d.UserId == userId, cancellationToken);
 
             if (existingPlant == null)
             {
@@ -60,31 +60,31 @@ namespace kangla.Infrastructure.Repositories
 
             _context.Entry(existingPlant).CurrentValues.SetValues(plant);
 
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
         }
 
-        public async Task<bool> DeletePlantAsync(int plantId, string userId)
+        public async Task<bool> DeletePlantAsync(int plantId, string userId, CancellationToken cancellationToken)
         {
             var plant = await _context.Plants
-                .FirstOrDefaultAsync(p => p.Id == plantId && p.UserId == userId);
+                .FirstOrDefaultAsync(p => p.Id == plantId && p.UserId == userId, cancellationToken);
             if (plant != null)
             {
                 _context.Plants.Remove(plant);
-                await _context.SaveChangesAsync();
+                await _context.SaveChangesAsync(cancellationToken);
                 return true;
             }
 
             return false;
         }
 
-        public async Task<bool> PlantExistsAsync(int plantId)
+        public async Task<bool> PlantExistsAsync(int plantId, CancellationToken cancellationToken)
         {
-            return await _context.Plants.AnyAsync(e => e.Id == plantId);
+            return await _context.Plants.AnyAsync(e => e.Id == plantId, cancellationToken);
         }
 
-        public async Task<bool> PlantExistsForUserAsync(int plantId, string userId)
+        public async Task<bool> PlantExistsForUserAsync(int plantId, string userId, CancellationToken cancellationToken)
         {
-            return await _context.Plants.AnyAsync(e => e.Id == plantId && e.UserId == userId);
+            return await _context.Plants.AnyAsync(e => e.Id == plantId && e.UserId == userId, cancellationToken);
         }
     }
 }

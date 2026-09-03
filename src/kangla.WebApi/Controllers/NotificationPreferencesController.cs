@@ -18,16 +18,16 @@ namespace kangla.WebApi.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<NotificationPreferencesResponse>> Get()
+        public async Task<ActionResult<NotificationPreferencesResponse>> Get(CancellationToken cancellationToken)
         {
-            var enabled = await _preferences.GetWateringReminderEmailsEnabledAsync(GetUserId());
+            var enabled = await _preferences.GetWateringReminderEmailsEnabledAsync(GetUserId(), cancellationToken);
             return Ok(new NotificationPreferencesResponse(enabled));
         }
 
         [HttpPut("watering-reminder-emails")]
-        public async Task<ActionResult<NotificationPreferencesResponse>> Put(WateringReminderEmailsRequest request)
+        public async Task<ActionResult<NotificationPreferencesResponse>> Put(WateringReminderEmailsRequest request, CancellationToken cancellationToken)
         {
-            var enabled = await _preferences.SetWateringReminderEmailsEnabledAsync(GetUserId(), request.Enabled);
+            var enabled = await _preferences.SetWateringReminderEmailsEnabledAsync(GetUserId(), request.Enabled, cancellationToken);
             return Ok(new NotificationPreferencesResponse(enabled));
         }
 

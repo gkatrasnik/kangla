@@ -25,9 +25,10 @@ namespace kangla.WebApi.Controllers
         /// </summary>
         public async Task<ActionResult<DeviceCheckInResponseDto>> CheckIn(
             DeviceCheckInRequestDto request,
-            [FromHeader(Name = "X-Device-Access-Key")] string? deviceAccessKey)
+            [FromHeader(Name = "X-Device-Access-Key")] string? deviceAccessKey,
+            CancellationToken cancellationToken)
         {
-            var response = await _wateringCommandService.CheckInAsync(request, deviceAccessKey ?? string.Empty);
+            var response = await _wateringCommandService.CheckInAsync(request, deviceAccessKey ?? string.Empty, cancellationToken);
             return Ok(response);
         }
     }

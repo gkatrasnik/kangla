@@ -19,7 +19,7 @@ namespace kangla.WebApi.Controllers
 
         [Authorize]
         [HttpGet("plant/{plantId}")]
-        public async Task<ActionResult<PagedResponseDto<WateringEventResponseDto>>> GetWateringEventsForPlant(int plantId, int pageNumber = 1, int pageSize = 10)
+        public async Task<ActionResult<PagedResponseDto<WateringEventResponseDto>>> GetWateringEventsForPlant(int plantId, CancellationToken cancellationToken, int pageNumber = 1, int pageSize = 10)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException("User ID could not be retrieved from the token.");
 
@@ -27,25 +27,25 @@ namespace kangla.WebApi.Controllers
             {
                 throw new ArgumentException("Page number and page size must be greater than 0.");
             }
-            var wateringEvents = await _wateringEventService.GetWateringEventsForPlantAsync(plantId, userId, pageNumber, pageSize);
+            var wateringEvents = await _wateringEventService.GetWateringEventsForPlantAsync(plantId, userId, pageNumber, pageSize, cancellationToken);
             return Ok(wateringEvents);
         }
 
         [Authorize]
         [HttpPost]
-        public async Task<ActionResult<WateringEventResponseDto>> PostWateringEvent(WateringEventCreateRequestDto wateringEvent)
+        public async Task<ActionResult<WateringEventResponseDto>> PostWateringEvent(WateringEventCreateRequestDto wateringEvent, CancellationToken cancellationToken)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException("User ID could not be retrieved from the token.");
-            var createdEvent = await _wateringEventService.CreateWateringEventAsync(wateringEvent, userId);
+            var createdEvent = await _wateringEventService.CreateWateringEventAsync(wateringEvent, userId, cancellationToken);
             return CreatedAtAction(nameof(GetWateringEventsForPlant), new { plantId = createdEvent.PlantId }, createdEvent);
         }
 
         [Authorize]
         [HttpDelete("{wateringEventId}")]
-        public async Task<IActionResult> DeletePlant(int wateringEventId)
+        public async Task<IActionResult> DeletePlant(int wateringEventId, CancellationToken cancellationToken)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException("User ID could not be retrieved from the token.");
-            var deleted = await _wateringEventService.DeleteWateringEventAsync(wateringEventId, userId);
+            var deleted = await _wateringEventService.DeleteWateringEventAsync(wateringEventId, userId, cancellationToken);
             if (!deleted)
             {
                 return NotFound(new { message = $"Watering event with ID {wateringEventId} not found." });

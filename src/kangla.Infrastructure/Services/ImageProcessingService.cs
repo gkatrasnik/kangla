@@ -19,7 +19,7 @@ namespace kangla.Infrastructure.Services
         /// <param name="height"></param>
         /// <param name="quality"></param>
         /// <returns>The resized and compressed image as a byte array</returns>
-        public async Task<byte[]> ProcessImageAsync(IFormFile image, int width, int height, int quality)
+        public async Task<byte[]> ProcessImageAsync(IFormFile image, int width, int height, int quality, CancellationToken cancellationToken)
         {
             if (image.Length <= 0 || image.Length > MaxUploadBytes)
             {
@@ -27,10 +27,10 @@ namespace kangla.Infrastructure.Services
             }
 
             using var memoryStream = new MemoryStream();
-            await image.CopyToAsync(memoryStream);
+            await image.CopyToAsync(memoryStream, cancellationToken);
             memoryStream.Seek(0, SeekOrigin.Begin);
 
-            var imageInfo = await Image.IdentifyAsync(memoryStream);
+            var imageInfo = await Image.IdentifyAsync(memoryStream, cancellationToken);
             if (imageInfo is null || (long)imageInfo.Width * imageInfo.Height > MaxImagePixels)
             {
                 throw new ArgumentException("Image dimensions exceed the maximum supported size.");
@@ -38,7 +38,7 @@ namespace kangla.Infrastructure.Services
 
             memoryStream.Seek(0, SeekOrigin.Begin);
 
-            using var img = await Image.LoadAsync(memoryStream);
+            using var img = await Image.LoadAsync(memoryStream, cancellationToken);
 
             img.Mutate(x => x.Resize(new ResizeOptions
             {
@@ -52,7 +52,7 @@ namespace kangla.Infrastructure.Services
             };
 
             using var outputMemoryStream = new MemoryStream();
-            await img.SaveAsync(outputMemoryStream, encoder);
+            await img.SaveAsync(outputMemoryStream, encoder, cancellationToken);
 
             return outputMemoryStream.ToArray();
         }

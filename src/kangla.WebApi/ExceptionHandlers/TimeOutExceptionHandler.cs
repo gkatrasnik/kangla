@@ -26,7 +26,7 @@ namespace kangla.WebApi.ExceptionHandlers
 
             var problemDetails = new ProblemDetails
             {
-                Status = (int)HttpStatusCode.RequestTimeout,
+                Status = (int)HttpStatusCode.GatewayTimeout,
                 Type = timeoutException.GetType().Name,
                 Title = "A timeout occurred",
                 Detail = timeoutException.Message,

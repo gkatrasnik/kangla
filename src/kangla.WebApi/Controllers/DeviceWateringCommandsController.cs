@@ -19,11 +19,12 @@ namespace kangla.WebApi.Controllers
         [HttpPost("{commandId}/acknowledgements")]
         public async Task<ActionResult<WateringCommandResponseDto>> Acknowledge(
             int commandId,
-            [FromHeader(Name = "X-Device-Access-Key")] string? deviceAccessKey)
+            [FromHeader(Name = "X-Device-Access-Key")] string? deviceAccessKey,
+            CancellationToken cancellationToken)
         {
             try
             {
-                var command = await _wateringCommandService.AcknowledgeAsync(commandId, deviceAccessKey ?? string.Empty);
+                var command = await _wateringCommandService.AcknowledgeAsync(commandId, deviceAccessKey ?? string.Empty, cancellationToken);
                 return Ok(command);
             }
             catch (InvalidOperationException exception)
@@ -36,11 +37,12 @@ namespace kangla.WebApi.Controllers
         public async Task<ActionResult<WateringCommandResponseDto>> ReportResult(
             int commandId,
             DeviceWateringCommandResultRequestDto request,
-            [FromHeader(Name = "X-Device-Access-Key")] string? deviceAccessKey)
+            [FromHeader(Name = "X-Device-Access-Key")] string? deviceAccessKey,
+            CancellationToken cancellationToken)
         {
             try
             {
-                var command = await _wateringCommandService.ReportResultAsync(commandId, request, deviceAccessKey ?? string.Empty);
+                var command = await _wateringCommandService.ReportResultAsync(commandId, request, deviceAccessKey ?? string.Empty, cancellationToken);
                 return Ok(command);
             }
             catch (InvalidOperationException exception)

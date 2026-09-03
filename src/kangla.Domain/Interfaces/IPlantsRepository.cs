@@ -5,12 +5,12 @@ namespace kangla.Domain.Interfaces
 {
     public interface IPlantsRepository
     {
-        Task<PagedResponse<Plant>> GetPlantsAsync(string userId, int pageNumber, int pageSize);
-        Task<Plant?> GetPlantByIdAsync(int plantId, string userId);
-        Task AddPlantAsync(Plant plant);
-        Task UpdatePlantAsync(Plant plant, string userId);
-        Task<bool> DeletePlantAsync(int plantId, string userId);
-        Task<bool> PlantExistsAsync(int plantId);
-        Task<bool> PlantExistsForUserAsync(int plantId, string userId);
+        Task<PagedResponse<Plant>> GetPlantsAsync(string userId, int pageNumber, int pageSize, CancellationToken cancellationToken);
+        Task<Plant?> GetPlantByIdAsync(int plantId, string userId, CancellationToken cancellationToken);
+        Task AddPlantAsync(Plant plant, CancellationToken cancellationToken);
+        Task UpdatePlantAsync(Plant plant, string userId, CancellationToken cancellationToken);
+        Task<bool> DeletePlantAsync(int plantId, string userId, CancellationToken cancellationToken);
+        Task<bool> PlantExistsAsync(int plantId, CancellationToken cancellationToken);
+        Task<bool> PlantExistsForUserAsync(int plantId, string userId, CancellationToken cancellationToken);
     }
 }

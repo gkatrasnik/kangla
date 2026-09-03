@@ -19,10 +19,10 @@ namespace kangla.WebApi.Controllers
         }
 
         [HttpPost]
-        public async Task<ActionResult<WateringCommandResponseDto>> Create(int deviceId)
+        public async Task<ActionResult<WateringCommandResponseDto>> Create(int deviceId, CancellationToken cancellationToken)
         {
             var userId = GetUserId();
-            var (command, created) = await _wateringCommandService.CreateForUserAsync(deviceId, userId);
+            var (command, created) = await _wateringCommandService.CreateForUserAsync(deviceId, userId, cancellationToken);
             if (!created)
             {
                 return Ok(command);
@@ -32,25 +32,25 @@ namespace kangla.WebApi.Controllers
         }
 
         [HttpGet("{commandId}")]
-        public async Task<ActionResult<WateringCommandResponseDto>> Get(int deviceId, int commandId)
+        public async Task<ActionResult<WateringCommandResponseDto>> Get(int deviceId, int commandId, CancellationToken cancellationToken)
         {
-            var command = await _wateringCommandService.GetForUserAsync(deviceId, commandId, GetUserId());
+            var command = await _wateringCommandService.GetForUserAsync(deviceId, commandId, GetUserId(), cancellationToken);
             return Ok(command);
         }
 
         [HttpGet]
-        public async Task<ActionResult<PagedResponseDto<WateringCommandResponseDto>>> GetForDevice(int deviceId, int pageNumber = 1, int pageSize = 10)
+        public async Task<ActionResult<PagedResponseDto<WateringCommandResponseDto>>> GetForDevice(int deviceId, CancellationToken cancellationToken, int pageNumber = 1, int pageSize = 10)
         {
-            var commands = await _wateringCommandService.GetForDeviceForUserAsync(deviceId, GetUserId(), pageNumber, pageSize);
+            var commands = await _wateringCommandService.GetForDeviceForUserAsync(deviceId, GetUserId(), pageNumber, pageSize, cancellationToken);
             return Ok(commands);
         }
 
         [HttpDelete("{commandId}")]
-        public async Task<IActionResult> Cancel(int deviceId, int commandId)
+        public async Task<IActionResult> Cancel(int deviceId, int commandId, CancellationToken cancellationToken)
         {
             try
             {
-                await _wateringCommandService.CancelForUserAsync(deviceId, commandId, GetUserId());
+                await _wateringCommandService.CancelForUserAsync(deviceId, commandId, GetUserId(), cancellationToken);
                 return NoContent();
             }
             catch (InvalidOperationException exception)

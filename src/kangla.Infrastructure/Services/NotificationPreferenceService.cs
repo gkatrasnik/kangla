@@ -13,18 +13,18 @@ namespace kangla.Infrastructure.Services
             _context = context;
         }
 
-        public async Task<bool> GetWateringReminderEmailsEnabledAsync(string userId)
+        public async Task<bool> GetWateringReminderEmailsEnabledAsync(string userId, CancellationToken cancellationToken)
         {
             return await _context.UserNotificationPreferences.AsNoTracking()
                 .Where(p => p.UserId == userId)
                 .Select(p => p.WateringReminderEmailsEnabled)
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(cancellationToken);
         }
 
-        public async Task<bool> SetWateringReminderEmailsEnabledAsync(string userId, bool enabled)
+        public async Task<bool> SetWateringReminderEmailsEnabledAsync(string userId, bool enabled, CancellationToken cancellationToken)
         {
             var preference = await _context.UserNotificationPreferences
-                .SingleOrDefaultAsync(p => p.UserId == userId);
+                .SingleOrDefaultAsync(p => p.UserId == userId, cancellationToken);
 
             if (preference is null)
             {
@@ -33,7 +33,7 @@ namespace kangla.Infrastructure.Services
             }
 
             preference.WateringReminderEmailsEnabled = enabled;
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(cancellationToken);
             return preference.WateringReminderEmailsEnabled;
         }
     }

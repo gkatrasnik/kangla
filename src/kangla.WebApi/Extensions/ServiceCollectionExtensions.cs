@@ -15,6 +15,7 @@ using kangla.WebApi.ClientUpdates;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using kangla.WebApi.Services;
+using kangla.WebApi.Timeouts;
 
 namespace kangla.WebApi.Extensions
 {
@@ -24,8 +25,22 @@ namespace kangla.WebApi.Extensions
         {
             services.AddInfrastructureServices(configuration);
             services.AddApplicationServices();
+            services.AddCustomRequestTimeouts();
             services.AddSingleton<IClientStateChangeNotifier, SignalRClientStateChangeNotifier>();
             services.AddHostedService<WateringReminderBackgroundService>();
+            return services;
+        }
+
+        public static IServiceCollection AddCustomRequestTimeouts(this IServiceCollection services)
+        {
+            services.AddRequestTimeouts(options =>
+            {
+                options.DefaultPolicy = RequestTimeoutPolicies.Create(RequestTimeoutPolicies.DefaultTimeout);
+                options.AddPolicy(
+                    RequestTimeoutPolicies.OpenAi,
+                    RequestTimeoutPolicies.Create(RequestTimeoutPolicies.OpenAiTimeout));
+            });
+
             return services;
         }
 
@@ -103,6 +118,7 @@ namespace kangla.WebApi.Extensions
             services.AddExceptionHandler<KeyNotFoundExceptionHandler>();
             services.AddExceptionHandler<TimeOutExceptionHandler>();
             services.AddExceptionHandler<UnauthorizedAccessExceptionHandler>();
+            services.AddExceptionHandler<RequestCancellationExceptionHandler>();
             services.AddExceptionHandler<DefaultExceptionHandler>();
             services.AddProblemDetails();
             return services;

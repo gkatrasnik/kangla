@@ -38,13 +38,13 @@ namespace kangla.Application.WateringCommands
         /// <summary>
         /// Creates a command for the device, or returns its current active command to prevent duplicates.
         /// </summary>
-        public async Task<(WateringCommandResponseDto Command, bool Created)> CreateForUserAsync(int deviceId, string userId)
+        public async Task<(WateringCommandResponseDto Command, bool Created)> CreateForUserAsync(int deviceId, string userId, CancellationToken cancellationToken)
         {
-            var device = await _wateringDeviceRepository.GetWateringDeviceByIdAsync(deviceId, userId)
+            var device = await _wateringDeviceRepository.GetWateringDeviceByIdAsync(deviceId, userId, cancellationToken)
                 ?? throw new KeyNotFoundException($"Watering device with ID {deviceId} was not found.");
 
             var nowUtc = GetUtcNow();
-            var activeCommand = await _wateringCommandRepository.GetActiveForDeviceAsync(deviceId, nowUtc);
+            var activeCommand = await _wateringCommandRepository.GetActiveForDeviceAsync(deviceId, nowUtc, cancellationToken);
             if (activeCommand is not null)
             {
                 return (ToResponse(activeCommand), false);
@@ -58,35 +58,35 @@ namespace kangla.Application.WateringCommands
                 ExpiresAtUtc = nowUtc.Add(CommandLifetime)
             };
 
-            var (storedCommand, created) = await _wateringCommandRepository.CreateOrGetActiveAsync(command, nowUtc);
+            var (storedCommand, created) = await _wateringCommandRepository.CreateOrGetActiveAsync(command, nowUtc, cancellationToken);
             if (created)
             {
-                await NotifyAsync(userId, device.PlantId, device.Id, ClientStateResource.WateringCommands);
+                await NotifyAsync(userId, device.PlantId, device.Id, cancellationToken, ClientStateResource.WateringCommands);
             }
 
             return (ToResponse(storedCommand), created);
         }
 
-        public async Task<WateringCommandResponseDto> GetForUserAsync(int deviceId, int commandId, string userId)
+        public async Task<WateringCommandResponseDto> GetForUserAsync(int deviceId, int commandId, string userId, CancellationToken cancellationToken)
         {
-            var command = await _wateringCommandRepository.GetByIdForUserAsync(commandId, deviceId, userId)
+            var command = await _wateringCommandRepository.GetByIdForUserAsync(commandId, deviceId, userId, cancellationToken)
                 ?? throw new KeyNotFoundException($"Watering command with ID {commandId} was not found.");
 
-            command = await ReconcileInactiveCommandAsync(command);
+            command = await ReconcileInactiveCommandAsync(command, cancellationToken);
             return ToResponse(command);
         }
 
-        public async Task<PagedResponseDto<WateringCommandResponseDto>> GetForDeviceForUserAsync(int deviceId, string userId, int pageNumber, int pageSize)
+        public async Task<PagedResponseDto<WateringCommandResponseDto>> GetForDeviceForUserAsync(int deviceId, string userId, int pageNumber, int pageSize, CancellationToken cancellationToken)
         {
             if (pageNumber < 1 || pageSize < 1)
             {
                 throw new ArgumentException("Page number and page size must be greater than 0.");
             }
 
-            var device = await _wateringDeviceRepository.GetWateringDeviceByIdAsync(deviceId, userId)
+            var device = await _wateringDeviceRepository.GetWateringDeviceByIdAsync(deviceId, userId, cancellationToken)
                 ?? throw new KeyNotFoundException($"Watering device with ID {deviceId} was not found.");
-            await _wateringCommandRepository.GetActiveForDeviceAsync(device.Id, GetUtcNow());
-            var commands = await _wateringCommandRepository.GetForDeviceForUserAsync(device.Id, userId, pageNumber, pageSize);
+            await _wateringCommandRepository.GetActiveForDeviceAsync(device.Id, GetUtcNow(), cancellationToken);
+            var commands = await _wateringCommandRepository.GetForDeviceForUserAsync(device.Id, userId, pageNumber, pageSize, cancellationToken);
 
             return new PagedResponseDto<WateringCommandResponseDto>
             {
@@ -98,12 +98,12 @@ namespace kangla.Application.WateringCommands
             };
         }
 
-        public async Task CancelForUserAsync(int deviceId, int commandId, string userId)
+        public async Task CancelForUserAsync(int deviceId, int commandId, string userId, CancellationToken cancellationToken)
         {
-            var command = await _wateringCommandRepository.GetByIdForUserAsync(commandId, deviceId, userId)
+            var command = await _wateringCommandRepository.GetByIdForUserAsync(commandId, deviceId, userId, cancellationToken)
                 ?? throw new KeyNotFoundException($"Watering command with ID {commandId} was not found.");
 
-            command = await ReconcileInactiveCommandAsync(command);
+            command = await ReconcileInactiveCommandAsync(command, cancellationToken);
             if (command.Status != WateringCommandStatus.Pending)
             {
                 throw new InvalidOperationException("Only a pending watering command can be cancelled.");
@@ -112,22 +112,23 @@ namespace kangla.Application.WateringCommands
             var cancelled = await _wateringCommandRepository.TrySetStatusAsync(
                 command.Id,
                 WateringCommandStatus.Pending,
-                WateringCommandStatus.Cancelled);
+                WateringCommandStatus.Cancelled,
+                cancellationToken);
             if (!cancelled)
             {
                 throw new InvalidOperationException("Only a pending watering command can be cancelled.");
             }
 
-            await NotifyAsync(userId, command.WateringDevice?.PlantId, deviceId, ClientStateResource.WateringCommands);
+            await NotifyAsync(userId, command.WateringDevice?.PlantId, deviceId, cancellationToken, ClientStateResource.WateringCommands);
         }
 
         /// <summary>
         /// Authenticates a device check-in, persists the supplied soil-moisture telemetry when present,
         /// and returns the pending command that the device should execute.
         /// </summary>
-        public async Task<DeviceCheckInResponseDto> CheckInAsync(DeviceCheckInRequestDto request, string deviceAccessKey)
+        public async Task<DeviceCheckInResponseDto> CheckInAsync(DeviceCheckInRequestDto request, string deviceAccessKey, CancellationToken cancellationToken)
         {
-            var device = await GetDeviceForAccessKeyAsync(deviceAccessKey);
+            var device = await GetDeviceForAccessKeyAsync(deviceAccessKey, cancellationToken);
             var nowUtc = GetUtcNow();
 
             if (request.RawSoilMoisture.HasValue != request.SoilMoisturePercentage.HasValue)
@@ -143,15 +144,16 @@ namespace kangla.Application.WateringCommands
                     RawSoilMoisture = request.RawSoilMoisture.Value,
                     SoilMoisturePercentage = request.SoilMoisturePercentage!.Value,
                     WateringDeviceId = device.Id
-                });
+                }, cancellationToken);
                 await NotifyAsync(
                     device.UserId!,
                     device.PlantId,
                     device.Id,
+                    cancellationToken,
                     ClientStateResource.HumidityMeasurements);
             }
 
-            var activeCommand = await _wateringCommandRepository.GetActiveForDeviceAsync(device.Id, nowUtc);
+            var activeCommand = await _wateringCommandRepository.GetActiveForDeviceAsync(device.Id, nowUtc, cancellationToken);
             return new DeviceCheckInResponseDto
             {
                 ServerTimeUtc = nowUtc,
@@ -161,13 +163,13 @@ namespace kangla.Application.WateringCommands
             };
         }
 
-        public async Task<WateringCommandResponseDto> AcknowledgeAsync(int commandId, string deviceAccessKey)
+        public async Task<WateringCommandResponseDto> AcknowledgeAsync(int commandId, string deviceAccessKey, CancellationToken cancellationToken)
         {
-            var device = await GetDeviceForAccessKeyAsync(deviceAccessKey);
-            var command = await _wateringCommandRepository.GetByIdForDeviceAsync(commandId, device.Id)
+            var device = await GetDeviceForAccessKeyAsync(deviceAccessKey, cancellationToken);
+            var command = await _wateringCommandRepository.GetByIdForDeviceAsync(commandId, device.Id, cancellationToken)
                 ?? throw new KeyNotFoundException($"Watering command with ID {commandId} was not found.");
 
-            command = await ReconcileInactiveCommandAsync(command);
+            command = await ReconcileInactiveCommandAsync(command, cancellationToken);
             if (command.Status == WateringCommandStatus.Acknowledged)
             {
                 return ToResponse(command);
@@ -179,10 +181,10 @@ namespace kangla.Application.WateringCommands
             }
 
             var acknowledgedAtUtc = GetUtcNow();
-            var acknowledged = await _wateringCommandRepository.TryAcknowledgeAsync(command.Id, acknowledgedAtUtc);
+            var acknowledged = await _wateringCommandRepository.TryAcknowledgeAsync(command.Id, acknowledgedAtUtc, cancellationToken);
             if (!acknowledged)
             {
-                var currentCommand = await _wateringCommandRepository.GetByIdForDeviceAsync(command.Id, device.Id)
+                var currentCommand = await _wateringCommandRepository.GetByIdForDeviceAsync(command.Id, device.Id, cancellationToken)
                     ?? throw new KeyNotFoundException($"Watering command with ID {command.Id} was not found.");
                 if (currentCommand.Status == WateringCommandStatus.Acknowledged)
                 {
@@ -198,6 +200,7 @@ namespace kangla.Application.WateringCommands
                 device.UserId!,
                 device.PlantId,
                 device.Id,
+                cancellationToken,
                 ClientStateResource.WateringCommands);
             return ToResponse(command);
         }
@@ -205,10 +208,10 @@ namespace kangla.Application.WateringCommands
         /// <summary>
         /// Records the device result. A completed result creates the linked plant watering event exactly once.
         /// </summary>
-        public async Task<WateringCommandResponseDto> ReportResultAsync(int commandId, DeviceWateringCommandResultRequestDto request, string deviceAccessKey)
+        public async Task<WateringCommandResponseDto> ReportResultAsync(int commandId, DeviceWateringCommandResultRequestDto request, string deviceAccessKey, CancellationToken cancellationToken)
         {
-            var device = await GetDeviceForAccessKeyAsync(deviceAccessKey);
-            var command = await _wateringCommandRepository.GetByIdForDeviceAsync(commandId, device.Id)
+            var device = await GetDeviceForAccessKeyAsync(deviceAccessKey, cancellationToken);
+            var command = await _wateringCommandRepository.GetByIdForDeviceAsync(commandId, device.Id, cancellationToken)
                 ?? throw new KeyNotFoundException($"Watering command with ID {commandId} was not found.");
 
             if (command.Status == WateringCommandStatus.Completed || command.Status == WateringCommandStatus.Failed)
@@ -240,16 +243,17 @@ namespace kangla.Application.WateringCommands
                     End = request.FinishedAtUtc.Value
                 };
 
-                var completed = await _wateringCommandRepository.TryCompleteAsync(command, wateringEvent);
+                var completed = await _wateringCommandRepository.TryCompleteAsync(command, wateringEvent, cancellationToken);
                 if (!completed)
                 {
-                    return ToResponse(await GetResultAfterConcurrentUpdateAsync(command.Id, device.Id));
+                    return ToResponse(await GetResultAfterConcurrentUpdateAsync(command.Id, device.Id, cancellationToken));
                 }
 
                 await NotifyAsync(
                     device.UserId!,
                     device.PlantId,
                     device.Id,
+                    cancellationToken,
                     ClientStateResource.WateringCommands,
                     ClientStateResource.Plant,
                     ClientStateResource.WateringEvents);
@@ -267,16 +271,17 @@ namespace kangla.Application.WateringCommands
                 command.FailureReason = request.FailureReason;
                 command.StartedAtUtc = request.StartedAtUtc;
                 command.FinishedAtUtc = request.FinishedAtUtc;
-                var failed = await _wateringCommandRepository.TryFailAsync(command);
+                var failed = await _wateringCommandRepository.TryFailAsync(command, cancellationToken);
                 if (!failed)
                 {
-                    return ToResponse(await GetResultAfterConcurrentUpdateAsync(command.Id, device.Id));
+                    return ToResponse(await GetResultAfterConcurrentUpdateAsync(command.Id, device.Id, cancellationToken));
                 }
 
                 await NotifyAsync(
                     device.UserId!,
                     device.PlantId,
                     device.Id,
+                    cancellationToken,
                     ClientStateResource.WateringCommands);
                 return ToResponse(command);
             }
@@ -284,7 +289,7 @@ namespace kangla.Application.WateringCommands
             throw new ArgumentException("Watering command outcome is invalid.");
         }
 
-        private async Task<WateringDevice> GetDeviceForAccessKeyAsync(string deviceAccessKey)
+        private async Task<WateringDevice> GetDeviceForAccessKeyAsync(string deviceAccessKey, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(deviceAccessKey))
             {
@@ -292,7 +297,7 @@ namespace kangla.Application.WateringCommands
             }
 
             var accessKeyHash = WateringDeviceService.HashDeviceAccessKey(deviceAccessKey);
-            var device = await _wateringDeviceRepository.GetWateringDeviceByAccessKeyHashAsync(accessKeyHash)
+            var device = await _wateringDeviceRepository.GetWateringDeviceByAccessKeyHashAsync(accessKeyHash, cancellationToken)
                 ?? throw new UnauthorizedAccessException("The device access key is invalid.");
 
             if (device.UserId is null || !device.PlantId.HasValue)
@@ -303,7 +308,7 @@ namespace kangla.Application.WateringCommands
             return device;
         }
 
-        private async Task<WateringCommand> ReconcileInactiveCommandAsync(WateringCommand command)
+        private async Task<WateringCommand> ReconcileInactiveCommandAsync(WateringCommand command, CancellationToken cancellationToken)
         {
             WateringCommandStatus? newStatus = null;
             if (command.Status == WateringCommandStatus.Pending && command.ExpiresAtUtc <= GetUtcNow())
@@ -323,20 +328,20 @@ namespace kangla.Application.WateringCommands
                 return command;
             }
 
-            var updated = await _wateringCommandRepository.TrySetStatusAsync(command.Id, command.Status, newStatus.Value);
+            var updated = await _wateringCommandRepository.TrySetStatusAsync(command.Id, command.Status, newStatus.Value, cancellationToken);
             if (updated)
             {
                 command.Status = newStatus.Value;
                 return command;
             }
 
-            return await _wateringCommandRepository.GetByIdForDeviceAsync(command.Id, command.WateringDeviceId)
+            return await _wateringCommandRepository.GetByIdForDeviceAsync(command.Id, command.WateringDeviceId, cancellationToken)
                 ?? throw new KeyNotFoundException($"Watering command with ID {command.Id} was not found.");
         }
 
-        private async Task<WateringCommand> GetResultAfterConcurrentUpdateAsync(int commandId, int deviceId)
+        private async Task<WateringCommand> GetResultAfterConcurrentUpdateAsync(int commandId, int deviceId, CancellationToken cancellationToken)
         {
-            var command = await _wateringCommandRepository.GetByIdForDeviceAsync(commandId, deviceId)
+            var command = await _wateringCommandRepository.GetByIdForDeviceAsync(commandId, deviceId, cancellationToken)
                 ?? throw new KeyNotFoundException($"Watering command with ID {commandId} was not found.");
             if (command.Status == WateringCommandStatus.Completed || command.Status == WateringCommandStatus.Failed)
             {
@@ -350,6 +355,7 @@ namespace kangla.Application.WateringCommands
             string userId,
             int? plantId,
             int deviceId,
+            CancellationToken cancellationToken,
             params ClientStateResource[] resources)
         {
             return _clientStateChangeNotifier.NotifyAsync(userId, new ClientStateChangedDto
@@ -358,7 +364,7 @@ namespace kangla.Application.WateringCommands
                 DeviceId = deviceId,
                 Resources = resources,
                 OccurredAtUtc = GetUtcNow()
-            });
+            }, cancellationToken);
         }
 
         private DateTime GetUtcNow()

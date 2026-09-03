@@ -17,7 +17,8 @@ public class WateringCommandRepositoryTests
 
         var activeCommand = await fixture.Repository.GetActiveForDeviceAsync(
             fixture.DeviceId,
-            acknowledgedAtUtc.AddSeconds(3).AddMinutes(2));
+            acknowledgedAtUtc.AddSeconds(3).AddMinutes(2),
+            CancellationToken.None);
 
         Assert.Null(activeCommand);
         Assert.Equal(WateringCommandStatus.TimedOut, await fixture.GetCommandStatusAsync());
@@ -31,7 +32,8 @@ public class WateringCommandRepositoryTests
 
         var activeCommand = await fixture.Repository.GetActiveForDeviceAsync(
             fixture.DeviceId,
-            acknowledgedAtUtc.AddSeconds(3).AddMinutes(2).AddTicks(-1));
+            acknowledgedAtUtc.AddSeconds(3).AddMinutes(2).AddTicks(-1),
+            CancellationToken.None);
 
         Assert.NotNull(activeCommand);
         Assert.Equal(WateringCommandStatus.Acknowledged, activeCommand.Status);
@@ -48,7 +50,8 @@ public class WateringCommandRepositoryTests
 
         var activeCommands = await fixture.Repository.GetActiveForDevicesAsync(
             new[] { fixture.DeviceId, activePending.DeviceId, expiredPending.DeviceId, completed.DeviceId },
-            nowUtc);
+            nowUtc,
+            CancellationToken.None);
 
         Assert.Equal(2, activeCommands.Count);
         Assert.Contains(activeCommands, command => command.WateringDeviceId == fixture.DeviceId
@@ -71,11 +74,12 @@ public class WateringCommandRepositoryTests
         await using var fixture = await RepositoryFixture.CreateAsync(acknowledgedAtUtc);
         await fixture.Repository.GetActiveForDeviceAsync(
             fixture.DeviceId,
-            acknowledgedAtUtc.AddMinutes(3));
+            acknowledgedAtUtc.AddMinutes(3),
+            CancellationToken.None);
 
         var command = fixture.CreateCompletedCommand(acknowledgedAtUtc);
-        var completed = await fixture.Repository.TryCompleteAsync(command, fixture.CreateWateringEvent(acknowledgedAtUtc));
-        var duplicate = await fixture.Repository.TryCompleteAsync(command, fixture.CreateWateringEvent(acknowledgedAtUtc));
+        var completed = await fixture.Repository.TryCompleteAsync(command, fixture.CreateWateringEvent(acknowledgedAtUtc), CancellationToken.None);
+        var duplicate = await fixture.Repository.TryCompleteAsync(command, fixture.CreateWateringEvent(acknowledgedAtUtc), CancellationToken.None);
 
         Assert.True(completed);
         Assert.False(duplicate);
@@ -90,12 +94,13 @@ public class WateringCommandRepositoryTests
         await using var fixture = await RepositoryFixture.CreateAsync(acknowledgedAtUtc);
         await fixture.Repository.GetActiveForDeviceAsync(
             fixture.DeviceId,
-            acknowledgedAtUtc.AddMinutes(3));
+            acknowledgedAtUtc.AddMinutes(3),
+            CancellationToken.None);
         var command = fixture.CreateCompletedCommand(acknowledgedAtUtc);
         command.Status = WateringCommandStatus.Failed;
         command.FailureReason = "Pump fault";
 
-        var failed = await fixture.Repository.TryFailAsync(command);
+        var failed = await fixture.Repository.TryFailAsync(command, CancellationToken.None);
 
         Assert.True(failed);
         var stored = await fixture.Context.WateringCommands.AsNoTracking().SingleAsync();
