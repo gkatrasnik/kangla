@@ -37,7 +37,6 @@ namespace kangla.WebApi.Extensions
             app.UseRouting();
             app.UseRequestTimeouts();
             app.UseCors("AllowAllOrigins");
-            app.UseHttpsRedirection();
             app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();
