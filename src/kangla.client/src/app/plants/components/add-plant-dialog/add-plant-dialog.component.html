@@ -18,27 +18,28 @@
     <mat-form-field>
       <mat-label>Plant name</mat-label>
       <input matInput formControlName="name" required maxlength="50">
-      <mat-error>A plant name is required</mat-error>
+      <mat-error>Enter a plant name with 1–50 characters; spaces alone are not allowed.</mat-error>
     </mat-form-field>
 
     <mat-form-field>
       <mat-label>Location</mat-label>
       <input matInput formControlName="location" maxlength="100" placeholder="For example, Living room">
+      <mat-error>Use at most 100 characters.</mat-error>
     </mat-form-field>
 
     <mat-form-field>
       <mat-label>Water every</mat-label>
-      <input matInput type="number" formControlName="wateringInterval" required min="1" max="365">
+      <input matInput type="number" formControlName="wateringInterval" required step="1" min="1" max="365">
       <span matTextSuffix>days</span>
-      <mat-error>Choose a schedule between 1 and 365 days</mat-error>
+      <mat-error>Enter a whole number between 1 and 365 days.</mat-error>
     </mat-form-field>
 
     <mat-form-field>
       <mat-label>Desired soil moisture</mat-label>
-      <input matInput type="number" formControlName="desiredSoilMoisturePercentage" required min="0" max="100">
+      <input matInput type="number" formControlName="desiredSoilMoisturePercentage" required step="1" min="0" max="100">
       <span matTextSuffix>%</span>
       <mat-hint>Exact target for the soil-moisture gauge.</mat-hint>
-      <mat-error>Choose a target between 0 and 100%</mat-error>
+      <mat-error>Enter a whole number between 0 and 100%.</mat-error>
     </mat-form-field>
 
     <details class="optional-details" [open]="isRecognizedPlant">
@@ -47,21 +48,25 @@
         <mat-form-field>
           <mat-label>Scientific name</mat-label>
           <input matInput formControlName="scientificName" maxlength="100">
+          <mat-error>Use at most 100 characters.</mat-error>
         </mat-form-field>
 
         <mat-form-field>
           <mat-label>Description</mat-label>
           <textarea matInput formControlName="description" maxlength="500" rows="3"></textarea>
+          <mat-error>Use at most 500 characters.</mat-error>
         </mat-form-field>
 
         <mat-form-field>
           <mat-label>Watering instructions</mat-label>
           <textarea matInput formControlName="wateringInstructions" maxlength="500" rows="3"></textarea>
+          <mat-error>Use at most 500 characters.</mat-error>
         </mat-form-field>
 
         <mat-form-field>
           <mat-label>Private notes</mat-label>
           <textarea matInput formControlName="notes" maxlength="500" rows="3"></textarea>
+          <mat-error>Use at most 500 characters.</mat-error>
         </mat-form-field>
       </div>
     </details>

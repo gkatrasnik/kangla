@@ -3,7 +3,8 @@ import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators  } from '@angular/forms';
+import { ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
+import { plantFormValidators } from '../../plant-form-validators';
 import { ImagesService } from '../../../shared/services/images.service';
 import { PlantRecognizeResponseDto } from '../../dto/plant-recognize-response-dto';
 import { ImageSrcDirective } from '../../../core/directives/imagesrc.directive';
@@ -37,14 +38,14 @@ export class AddPlantDialogComponent {
   ) {
     this.isRecognizedPlant = !!data?.commonName;
     this.plantForm = this.formBuilder.group({
-      name: [data?.commonName || '', [Validators.required, Validators.maxLength(50)]],
-      scientificName: [data?.latinName || '', [Validators.maxLength(100)]],
-      description: [data?.description || '', [Validators.maxLength(500)]],
-      location: ['', [Validators.maxLength(100)]],
-      notes: [data?.additionalTips || '', [Validators.maxLength(500)]],
-      wateringInterval: [data?.wateringInterval || '', [Validators.required, Validators.min(1), Validators.max(365)]],
-      desiredSoilMoisturePercentage: [data?.desiredSoilMoisturePercentage ?? '', [Validators.required, Validators.min(0), Validators.max(100)]],
-      wateringInstructions: [data?.wateringInstructions || '', [Validators.maxLength(500)]],
+      name: [data?.commonName || '', plantFormValidators.name],
+      scientificName: [data?.latinName || '', plantFormValidators.scientificName],
+      description: [data?.description || '', plantFormValidators.description],
+      location: ['', plantFormValidators.location],
+      notes: [data?.additionalTips || '', plantFormValidators.notes],
+      wateringInterval: [data?.wateringInterval || '', plantFormValidators.wateringInterval],
+      desiredSoilMoisturePercentage: [data?.desiredSoilMoisturePercentage ?? '', plantFormValidators.desiredSoilMoisturePercentage],
+      wateringInstructions: [data?.wateringInstructions || '', plantFormValidators.wateringInstructions],
       imageId: [data?.imageId || null]
     });
 

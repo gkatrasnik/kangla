@@ -3,8 +3,9 @@ import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators  } from '@angular/forms';
+import { ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
 import { Plant } from '../../plant';
+import { plantFormValidators } from '../../plant-form-validators';
 import { ImagesService } from '../../../shared/services/images.service';
 import { ImageSrcDirective } from '../../../core/directives/imagesrc.directive';
 
@@ -41,14 +42,14 @@ export class EditPlantDialogComponent {
       this.originalPlant = { ...data }
       this.imageUrl = this.imagesService.getImageUrl(data.imageId);
       this.plantForm = this.formBuilder.group({
-        name: [data.name, [Validators.required, Validators.maxLength(50)]],
-        scientificName: [data.scientificName || '', [Validators.maxLength(100)]],
-        description: [data.description || '', [Validators.maxLength(500)]],
-        location: [data.location || '', [Validators.maxLength(100)]],
-        notes: [data.notes || '', [Validators.maxLength(500)]],
-        wateringInterval: [data.wateringInterval, [Validators.required, Validators.min(1), Validators.max(365)]],
-        desiredSoilMoisturePercentage: [data.desiredSoilMoisturePercentage ?? '', [Validators.required, Validators.min(0), Validators.max(100)]],
-        wateringInstructions: [data.wateringInstructions || '', [Validators.maxLength(500)]],
+        name: [data.name, plantFormValidators.name],
+        scientificName: [data.scientificName || '', plantFormValidators.scientificName],
+        description: [data.description || '', plantFormValidators.description],
+        location: [data.location || '', plantFormValidators.location],
+        notes: [data.notes || '', plantFormValidators.notes],
+        wateringInterval: [data.wateringInterval, plantFormValidators.wateringInterval],
+        desiredSoilMoisturePercentage: [data.desiredSoilMoisturePercentage ?? '', plantFormValidators.desiredSoilMoisturePercentage],
+        wateringInstructions: [data.wateringInstructions || '', plantFormValidators.wateringInstructions],
       });
 
       this.plantForm.valueChanges.subscribe(() => {
