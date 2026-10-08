@@ -27,6 +27,8 @@ namespace kangla.WebApi.Extensions
 
                 await next();
             });
+            // Populate the principal before capturing UserId for the request log scope.
+            app.UseAuthentication();
             app.UseMiddleware<SerilogEnrichmentMiddleware>();
             app.UseSerilogRequestLogging();
             if (env.IsDevelopment())
@@ -38,7 +40,6 @@ namespace kangla.WebApi.Extensions
             app.UseRequestTimeouts();
             app.UseCors("AllowAllOrigins");
             app.UseRateLimiter();
-            app.UseAuthentication();
             app.UseAuthorization();
         }
     }
