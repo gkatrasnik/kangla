@@ -8,6 +8,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Join Tailscale
+        uses: tailscale/github-action@v4.4.0
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+          ping: ${{ secrets.HETZNER_INSTANCE_IP }}
+
       - name: Deploy to VPS
         env:
           SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
@@ -17,7 +23,7 @@ jobs:
         run: |
           echo "$SSH_PRIVATE_KEY" > deploy_key && chmod 600 deploy_key
 
-          ssh -i deploy_key -p 2222 -o StrictHostKeyChecking=no $REMOTE_USER@$REMOTE_HOST << EOF
+          ssh -i deploy_key -p 2222 -o StrictHostKeyChecking=accept-new "$REMOTE_USER@$REMOTE_HOST" << EOF
             echo $GHCR_PAT | docker login ghcr.io -u $REMOTE_USER --password-stdin
             docker pull ghcr.io/${{ github.repository }}:latest
             

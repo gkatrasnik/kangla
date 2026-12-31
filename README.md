@@ -99,8 +99,9 @@ Add these GitHub repository secrets:
 
 - `OCI_SSH_PRIVATE_KEY`, `OCI_INSTANCE_IP`, `OCI_USERNAME`, and `GHCR_PAT` for
   the automatic OCI VPS deployment.
-- `HETZNER_INSTANCE_IP` and `HETZNER_USERNAME` for the manual Hetzner deployment
-  (it reuses `OCI_SSH_PRIVATE_KEY` and `GHCR_PAT`).
+- `TAILSCALE_AUTHKEY`, `HETZNER_INSTANCE_IP` (the VPS's Tailscale IP), and
+  `HETZNER_USERNAME` for the manual Hetzner deployment (it reuses
+  `OCI_SSH_PRIVATE_KEY` and `GHCR_PAT`).
 - `EMAIL_SETTINGS_DEFAULT_FROM_EMAIL`, `EMAIL_SETTINGS_RESEND_API_KEY`, and
   `OPENAI_API_KEY`.
 
